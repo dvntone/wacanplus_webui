@@ -201,6 +201,7 @@ const STORAGE_KEYS = {
   layoutMode: "wscanplus.webui.layoutMode",
   operatorNote: "wscanplus.webui.operatorNote",
   snapshots: "wscanplus.webui.snapshots",
+  nightMode: "wscanplus.webui.nightMode",
 };
 
 function resolveViewportLayout(width, mode) {
@@ -360,6 +361,7 @@ export default function SweepTool() {
   const [layoutMode, setLayoutMode] = useState("auto");
   const [operatorNote, setOperatorNote] = useState("");
   const [snapshots, setSnapshots] = useState([]);
+  const [nightMode, setNightMode] = useState(false);
 
   useEffect(() => {
     const onResize = () => setViewportWidth(window.innerWidth);
@@ -373,10 +375,12 @@ export default function SweepTool() {
       const savedLayout = window.localStorage.getItem(STORAGE_KEYS.layoutMode);
       const savedNote = window.localStorage.getItem(STORAGE_KEYS.operatorNote);
       const savedSnapshots = JSON.parse(window.localStorage.getItem(STORAGE_KEYS.snapshots) || "[]");
+      const savedNight = window.localStorage.getItem(STORAGE_KEYS.nightMode);
       const allowedLayouts = ["auto", "portrait", "tablet", "wide"];
       if (savedLayout && allowedLayouts.includes(savedLayout)) setLayoutMode(savedLayout);
       if (savedNote) setOperatorNote(savedNote);
       if (Array.isArray(savedSnapshots)) setSnapshots(savedSnapshots);
+      if (savedNight === "true") setNightMode(true);
     } catch {}
   }, []);
 
@@ -386,8 +390,9 @@ export default function SweepTool() {
       window.localStorage.setItem(STORAGE_KEYS.layoutMode, layoutMode);
       window.localStorage.setItem(STORAGE_KEYS.operatorNote, operatorNote);
       window.localStorage.setItem(STORAGE_KEYS.snapshots, JSON.stringify(snapshots));
+      window.localStorage.setItem(STORAGE_KEYS.nightMode, nightMode ? "true" : "false");
     } catch {}
-  }, [layoutMode, operatorNote, snapshots]);
+  }, [layoutMode, operatorNote, snapshots, nightMode]);
 
   const toggleCheck = id => setChecks(c=>({...c,[id]:!c[id]}));
   const allVisual   = VISUAL_CHECKS.every(c=>checks[c.id]);
@@ -676,6 +681,7 @@ export default function SweepTool() {
       minHeight:"100vh",background:"#040a04",color:"#00ff46",
       fontFamily:"'Courier New',monospace",padding:isWide?"28px 24px":"20px 16px",
       maxWidth:isWide?1360:isTablet?900:500,margin:"0 auto",fontSize:13,
+      filter:nightMode?"brightness(0.35) saturate(0.6)":"none",
     }}>
       <ScanOverlay/>
 
@@ -690,12 +696,22 @@ export default function SweepTool() {
         <div style={{fontSize:9,color:"#1e4a1e",marginTop:6,letterSpacing:2}}>
           INITIATED: {sweepTime} <Blink>█</Blink>
         </div>
-        <div style={{
-          marginTop:10,display:"flex",gap:8,alignItems:"center",
-          fontSize:11,color:verdictColor,letterSpacing:2,
-        }}>
-          <div style={{width:8,height:8,borderRadius:"50%",background:verdictColor,boxShadow:`0 0 6px ${verdictColor}`}}/>
-          CURRENT STATUS: {verdictLabel}
+        <div style={{marginTop:10,display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>
+          <div style={{
+            display:"flex",gap:8,alignItems:"center",
+            fontSize:11,color:verdictColor,letterSpacing:2,
+          }}>
+            <div style={{width:8,height:8,borderRadius:"50%",background:verdictColor,boxShadow:`0 0 6px ${verdictColor}`}}/>
+            CURRENT STATUS: {verdictLabel}
+          </div>
+          <button onClick={()=>setNightMode(n=>!n)} style={{
+            background:"transparent",border:`1px solid ${nightMode?"#3a6a3a":"#1a3a1a"}`,
+            color:nightMode?"#4a7a4a":"#1e4a1e",
+            padding:"3px 10px",fontFamily:"'Courier New',monospace",fontSize:9,
+            letterSpacing:2,cursor:"pointer",borderRadius:2,
+          }}>
+            {nightMode?"◉ NIGHT MODE":"○ NIGHT MODE"}
+          </button>
         </div>
       </div>
 
