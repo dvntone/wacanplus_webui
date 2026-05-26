@@ -228,17 +228,20 @@ function Blink({ children, color }) {
   return <span style={{opacity:v?1:0,color:color||"inherit"}}>{children}</span>;
 }
 
-function PhaseBar({ current }) {
+function PhaseBar({ current, done }) {
   return (
     <div style={{display:"flex",gap:3,marginBottom:20}}>
-      {PHASES.map((p,i)=>(
-        <div key={p.id} style={{
-          flex:1,height:3,borderRadius:2,
-          background: i<current?"#00ff46":i===current?"#00ff46":"#1a2a1a",
-          opacity: i===current?1:i<current?0.4:0.15,
-          transition:"all 0.3s"
-        }}/>
-      ))}
+      {PHASES.map((p,i)=>{
+        const isDone = done && done[p.id];
+        return (
+          <div key={p.id} style={{
+            flex:1,height:3,borderRadius:2,
+            background: isDone?"#00ff46":i===current?"#00ff46":"#1a2a1a",
+            opacity: isDone?1:i===current?0.7:0.15,
+            transition:"all 0.3s"
+          }}/>
+        );
+      })}
     </div>
   );
 }
@@ -443,11 +446,19 @@ export default function SweepTool() {
   const isWide   = viewportLayout === "wide";
   const isPortrait = viewportLayout === "portrait";
 
+  // Completion tracking — a CLEAR verdict is only meaningful if the phases
+  // that detect non-transmitting / powered-off cameras were actually run.
+  // Visual + IR are the floor: they catch cameras the RF scans never will.
+  const visualCheckedCount = Object.values(checks).filter(Boolean).length;
+  const irDone   = irResult !== null;
+  const sweepRan = allVisual && irDone;
+
   // Overall verdict
-  const isAlert       = totalFlagged>0 || irResult==="positive";
-  const isInconclusive= !isAlert && (irResult==="suspect" || suspectPositions.length>0);
-  const verdictColor  = isAlert?"#ff3b3b":isInconclusive?"#ffd700":"#00ff46";
-  const verdictLabel  = isAlert?"⚠ SUSPECT":isInconclusive?"INCONCLUSIVE":"CLEAR";
+  const isAlert        = totalFlagged>0 || irResult==="positive";
+  const isInconclusive = !isAlert && (irResult==="suspect" || suspectPositions.length>0);
+  const isIncomplete   = !isAlert && !isInconclusive && !sweepRan;
+  const verdictColor   = isAlert?"#ff3b3b":isInconclusive?"#ffd700":isIncomplete?"#6a7a6a":"#00ff46";
+  const verdictLabel   = isAlert?"⚠ SUSPECT":isInconclusive?"INCONCLUSIVE":isIncomplete?"INCOMPLETE":"CLEAR";
   const analystSummary = `${devices.length} WiFi · ${bleDevices.length} BLE · ${totalFlagged} flagged`;
 
   // Export report
@@ -458,6 +469,7 @@ export default function SweepTool() {
       "════════════════════════════════════",
       `INITIATED : ${sweepTime}`,
       `VERDICT   : ${verdictLabel}`,
+      `COVERAGE  : Visual ${visualCheckedCount}/${VISUAL_CHECKS.length} · IR ${irResult?irResult.toUpperCase():"NOT RUN"} · WiFi ${devices.length} · BLE ${bleDevices.length} · Locate ${validPositions.length}pos`,
       "",
       "── VISUAL CHECKS ──────────────────",
       ...VISUAL_CHECKS.map(c=>`[${checks[c.id]?"X":" "}] ${c.label}`),
@@ -687,7 +699,14 @@ export default function SweepTool() {
         </div>
       </div>
 
-      <PhaseBar current={phase}/>
+      <PhaseBar current={phase} done={{
+        VISUAL: allVisual,
+        IR: irDone,
+        WIFI: devices.length>0,
+        BLE: bleDevices.length>0,
+        TRIANGULATE: validPositions.length>0,
+        REPORT: false,
+      }}/>
 
       {/* ── Nav ── */}
       <div style={{display:"flex",gap:3,marginBottom:20,flexWrap:"wrap"}}>
@@ -1213,6 +1232,13 @@ export default function SweepTool() {
                 Re-sweep recommended.<br/>
                 Focus on highest RSSI zone.<br/>
                 Consider running burst catcher script.
+              </div>
+            ):isIncomplete?(
+              <div style={{color:"#9aaa9a",fontSize:12,lineHeight:1.9}}>
+                Sweep not finished — this is NOT an all-clear.<br/>
+                Visual: {visualCheckedCount}/{VISUAL_CHECKS.length} checked{!irDone&&<>, IR scan not run</>}.<br/>
+                Complete the Visual and IR phases<br/>
+                before relying on a CLEAR result.
               </div>
             ):(
               <div style={{color:"#4a7a4a",fontSize:12,lineHeight:1.9}}>
